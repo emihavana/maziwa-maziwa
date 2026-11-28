@@ -6,5 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 
 class SmsLog extends Model
 {
-    protected $fillable = ['phone', 'message', 'status', 'response'];
+   protected $fillable = ['phone', 'message', 'status', 'response',
+                       'collection_id', 'farmer_id', 'farmer_name', 'route_name'];
 }

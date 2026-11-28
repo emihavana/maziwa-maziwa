@@ -41,3 +41,7 @@ Schedule::command('payouts:disburse')
     ->weeklyOn(0, '03:00')          // 0 = Sunday
     ->timezone('Africa/Nairobi')
     ->withoutOverlapping();
+
+    Schedule::command('sms:daily-report')
+    ->dailyAt('23:30')
+    ->timezone('Africa/Nairobi');

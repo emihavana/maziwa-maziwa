@@ -10,6 +10,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use App\Models\SmsLog;
 
 class SendCollectionSms implements ShouldQueue
 {
@@ -20,55 +21,52 @@ class SendCollectionSms implements ShouldQueue
 
     public function __construct(public int $collectionId) {}
 
-    public function handle(HostPinnacleSms $sms): void
-    {
-        $collection = MilkCollection::with(['farmer', 'collector', 'route'])
-            ->find($this->collectionId);
+   public function handle(HostPinnacleSms $sms): void
+{
+    $collection = MilkCollection::with(['farmer.route', 'collector', 'route'])
+        ->find($this->collectionId);
 
-        if (! $collection || ! $collection->farmer?->phone) {
-            return;
-        }
-
-        $farmer = $collection->farmer;
-        $date   = $collection->collection_date;
-
-        $rate        = $farmer->priceOn($collection->route_id, $date);
-        $litersToday = $farmer->litersOn($date);
-        $earnedToday = $farmer->earningsBetween($date->copy(), $date->copy());
-        $earnedMonth = $farmer->earningsBetween($date->copy()->startOfMonth(), $date->copy());
-
-        // $message = sprintf(
-        //     "Dear %s, we received %s L (%s). Route: %s @ KES %s/L. " .
-        //     "Today: %s L = KES %s. Month so far: KES %s. Collector: %s.",
-        //     $farmer->name,
-        //     number_format((float) $collection->qty, 2),
-        //     $date->format('d/m/Y'),
-        //     $collection->route?->name ?? '-',
-        //     number_format($rate, 2),
-        //     number_format($litersToday, 2),
-        //     number_format($earnedToday, 2),
-        //     number_format($earnedMonth, 2),
-        //     $collection->collector?->name ?? '-'
-        // );
-        $message = sprintf(
-    "Dear %s, received %s L on %s @ KES %s/L. Today: KES %s. Month: KES %s.",
-    $farmer->name,
-    number_format((float) $collection->qty, 2),
-    $date->format('d/m'),
-    number_format($rate, 2),
-    number_format($earnedToday, 2),
-    number_format($earnedMonth, 2)
-);
-
-        // Throwing an exception makes Laravel retry (up to $tries, waiting $backoff).
-        if (! $sms->send($farmer->phone, $message)) {
-            throw new \RuntimeException('SMS send failed');
-        }
+    if (! $collection || ! $collection->farmer) {
+        return;
     }
 
-    // Runs once, after all retries are used up.
-    public function failed(\Throwable $e): void
-    {
-        Log::error("Collection SMS permanently failed for collection {$this->collectionId}: {$e->getMessage()}");
+    $farmer  = $collection->farmer;
+    $date    = $collection->collection_date;
+    $routeId = $collection->route_id ?? $farmer->route_id;
+
+    $context = [
+        'collection_id' => $collection->id,
+        'farmer_id'     => $farmer->farmer_id,
+        'farmer_name'   => $farmer->name,
+        'route_name'    => ($collection->route ?? $farmer->route)?->name,
+    ];
+
+    // Nothing retrying can fix: record it so the daily report shows it.
+    if (! $farmer->phone || ! $routeId) {
+        SmsLog::create($context + [
+            'phone'    => (string) $farmer->phone,
+            'message'  => '',
+            'status'   => 'skipped',
+            'response' => ! $farmer->phone ? 'No phone number' : 'No route',
+        ]);
+        return;
     }
-}
+
+    $rate        = $farmer->priceOn($routeId, $date);
+    $earnedToday = $farmer->earningsBetween($date->copy(), $date->copy());
+    $earnedMonth = $farmer->earningsBetween($date->copy()->startOfMonth(), $date->copy());
+
+    $message = sprintf(
+        "Dear %s, received %s L on %s @ KES %s/L. Today: KES %s. Month: KES %s.",
+        $farmer->name,
+        number_format((float) $collection->qty, 2),
+        $date->format('d/m'),
+        number_format($rate, 2),
+        number_format($earnedToday, 2),
+        number_format($earnedMonth, 2)
+    );
+
+    if (! $sms->send($farmer->phone, $message, $context)) {
+        throw new \RuntimeException('SMS send failed');
+    }
+}}

@@ -18,7 +18,7 @@ Artisan::command('inspire', function () {
 | Scheduled tasks
 |--------------------------------------------------------------------------
 | Only ONE cron line is needed on the server:
-| * * * * * cd /var/www/myapp && /usr/bin/php artisan schedule:run >> /dev/null 2>&1
+| 
 */
 
 // 1. Queue worker: processes waiting SMS jobs (the "database" connection).
@@ -36,14 +36,8 @@ Schedule::command('payouts:disburse')
     ->withoutOverlapping()
     ->runInBackground();
 
-// 3. Optional: daily task at 08:00. Replace with your real command or delete.
-// Schedule::command('reports:daily')
-//     ->dailyAt('08:00')
-//     ->timezone('Africa/Nairobi')
-//     ->withoutOverlapping();
 
-// 4. Optional: weekly task on Monday at 09:00. Replace or delete.
-// Schedule::command('reports:weekly')
-//     ->weeklyOn(1, '09:00')
-//     ->timezone('Africa/Nairobi')
-//     ->withoutOverlapping();
+    Schedule::command('backup:email')
+    ->weeklyOn(0, '03:00')          // 0 = Sunday
+    ->timezone('Africa/Nairobi')
+    ->withoutOverlapping();

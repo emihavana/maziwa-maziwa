@@ -42,5 +42,8 @@ return [
     'password'  => env('HOSTPINNACLE_PASSWORD'),
     'sender_id' => env('HOSTPINNACLE_SENDER_ID'),
 ],
+'backup' => [
+    'zip_password' => env('BACKUP_ZIP_PASSWORD'),
+],
 
 ];
